@@ -11,9 +11,9 @@ const {
   description = "Cheng Dai builds small products in Stockholm: apps for learning Swedish, browser extensions, and websites.",
 } = Astro.props;
 
-// Always the chengdai.dev path URL, also when served via a product subdomain.
+// Always the cheng.build path URL, also when served via a product subdomain.
 const path = Astro.url.pathname.replace(/(.)\/$/, "$1");
-const canonical = new URL(path, Astro.site ?? "https://chengdai.dev");
+const canonical = new URL(path, Astro.site ?? "https://cheng.build");
 ---
 
 <title>{title}</title>

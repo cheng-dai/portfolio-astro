@@ -1,8 +1,8 @@
 import { defineMiddleware } from "astro:middleware";
 import { productPages } from "./products";
 
-// <slug>.chengdai.dev serves /<slug>. Kept because shipped apps link to these
-// URLs (e.g. lingon.chengdai.dev/privacy); pages declare the path URL as canonical.
+// <slug>.cheng.build serves /<slug>. Kept because shipped apps link to these
+// URLs (e.g. lingon.cheng.build/privacy); pages declare the path URL as canonical.
 const pageSlugs = new Set(productPages.map((p) => p.slug));
 
 export const onRequest = defineMiddleware((context, next) => {

@@ -12,11 +12,11 @@ import products from './src/products.json' with { type: 'json' };
 // Product pages are server-rendered, so the sitemap can't discover them.
 const productPages = products
   .filter((p) => p.privacy)
-  .flatMap((p) => [`https://chengdai.dev/${p.slug}`, `https://chengdai.dev/${p.slug}/privacy`]);
+  .flatMap((p) => [`https://cheng.build/${p.slug}`, `https://cheng.build/${p.slug}/privacy`]);
 
 
 export default defineConfig({
-  site: 'https://chengdai.dev',
+  site: 'https://cheng.build',
   vite: {
    plugins: [tailwindcss()],
    server: {

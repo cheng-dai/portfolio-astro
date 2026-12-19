@@ -12,7 +12,7 @@ export interface Product {
   url?: string;
   details?: string[];
   techStacks?: string[];
-  // Products with these fields get a page at /<slug> (and <slug>.chengdai.dev).
+  // Products with these fields get a page at /<slug> (and <slug>.cheng.build).
   tagline?: string;
   description?: string;
   contactEmail?: string;
