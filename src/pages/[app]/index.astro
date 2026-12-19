@@ -1,9 +1,9 @@
 ---
-import apps from "../../apps.json";
+import { findProductPage } from "../../products";
 import SupportLayout from "../../layouts/SupportLayout.astro";
 
 const { app } = Astro.params;
-const appData = apps.find((a) => a.slug === app);
+const appData = findProductPage(app);
 
 if (!appData) {
   return Astro.redirect("/404");

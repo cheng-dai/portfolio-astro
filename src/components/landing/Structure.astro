@@ -1,8 +1,13 @@
 ---
-import projectsData from "@/projects.json";
+import { products, productHref, hasPage } from "@/products";
 import booksData from "@/books.json";
 
-const allProjects = projectsData.filter((project) => !project.archive);
+const sections = [
+  { id: "products", title: "Products", items: products.filter((p) => p.status === "live") },
+  { id: "building", title: "Building", items: products.filter((p) => p.status === "building") },
+  { id: "experiments", title: "Earlier experiments", items: products.filter((p) => p.status === "experiment") },
+].filter((section) => section.items.length > 0);
+
 const currentlyReading = booksData.filter((book) => book.status === "reading");
 ---
 
@@ -17,33 +22,48 @@ const currentlyReading = booksData.filter((book) => book.status === "reading");
   <main id="main-content">
     <section class="intro" aria-label="About me">
       <p>
-        I'm Xucheng Dai,people call me Cheng. I enjoy turning shower thoughts
-        into digital tools.
+        I'm Xucheng Dai, people call me Cheng. I turn shower thoughts into small
+        products, and keep the useful ones running.
       </p>
     </section>
 
-    <section id="projects" aria-labelledby="projects-heading">
-      <h2 id="projects-heading">Projects</h2>
-      <ul class="project-list">
-        {
-          allProjects.map((project) => (
-            <li>
-              <a
-                href={project.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="project-link"
-              >
-                <span class="project-title">{project.name}</span>
-                <span class="project-description">
-                  {project.shortDescription ?? project.description[0]}
-                </span>
-              </a>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
+    {
+      sections.map((section) => (
+        <section id={section.id} aria-labelledby={`${section.id}-heading`}>
+          <h2 id={`${section.id}-heading`}>{section.title}</h2>
+          <ul class="project-list">
+            {section.items.map((product) => {
+              const href = productHref(product);
+              const external = !hasPage(product);
+              const body = (
+                <>
+                  <span class="project-title">
+                    {product.name}
+                    <span class="project-platform">{product.platform}</span>
+                  </span>
+                  <span class="project-description">{product.shortDescription}</span>
+                </>
+              );
+              return (
+                <li>
+                  {href ? (
+                    <a
+                      href={href}
+                      class="project-link"
+                      {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+                    >
+                      {body}
+                    </a>
+                  ) : (
+                    <div class="project-link">{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+    }
 
     <section aria-labelledby="now-heading">
       <h2 id="now-heading">Outside of work</h2>
@@ -65,6 +85,11 @@ const currentlyReading = booksData.filter((book) => book.status === "reading");
   </main>
 
   <footer id="contact">
+    <p class="hire">
+      I'm also open to software engineering roles.
+      <a href="mailto:chengdai.dev@gmail.com">Email me</a> or
+      <a href="/CV.pdf" target="_blank" rel="noopener noreferrer">read my CV</a>.
+    </p>
     <nav aria-label="Contact and social links">
       <a href="mailto:chengdai.dev@gmail.com">Email</a>
       <a
@@ -154,6 +179,31 @@ const currentlyReading = booksData.filter((book) => book.status === "reading");
   .project-link:hover,
   .project-link:focus-visible {
     background: #f2ede6;
+  }
+  div.project-link:hover {
+    background: none;
+  }
+  .project-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .project-platform {
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .hire {
+    margin-bottom: 16px;
+    color: var(--text-primary);
+    font-size: 15px;
+  }
+  .hire a {
+    text-decoration: underline;
+    text-decoration-color: #d7ccc0;
+    text-underline-offset: 4px;
+  }
+  .hire a:hover {
+    color: #95654b;
   }
   .project-description {
     color: var(--text-secondary);

@@ -2,6 +2,9 @@
   {
     "slug": "lingon",
     "name": "Lingon",
+    "status": "live",
+    "platform": "iPhone",
+    "shortDescription": "Learn Swedish by reading real news, with translations, a dictionary, and an AI tutor.",
     "tagline": "Learn Swedish with real news",
     "description": "Lingon helps you learn Swedish by reading real news from SVT, TV4, and Expressen. Three reading modes let you adjust as you go — full translations, side-by-side, or Swedish only.",
     "contactEmail": "chengdai.dev@gmail.com",
@@ -58,5 +61,92 @@
       }
     ],
     "privacy": "Last updated: March 23, 2026\n\nLingon respects your privacy. This policy explains what data the app accesses and how it is handled.\n\nData Stored on Your Device\nYour saved articles, reading preferences, and settings are stored locally on your device. No account or sign-in is required.\n\nOn-Device Translation\nTranslations are processed on-device using Apple Foundation Models whenever possible. No text is sent to external servers for standard translations.\n\nNews Content\nThe app fetches news articles from public RSS feeds (SVT, TV4, Expressen, 8 Sidor). Firebase is used to deliver pre-translated article data.\n\nPro Features & Third-Party Services\nPro subscribers may have article text sent to Google's Gemini API for cloud translation, AI simplification, and AI chat. Only the article text and your chat messages are sent — no personal information is included.\n\nSubscriptions\nSubscription purchases are handled entirely by Apple through StoreKit. Lingon does not process or store any payment information.\n\nNo Tracking or Advertising\nLingon does not include advertising, does not use tracking frameworks, and does not collect personal data.\n\nData Deletion\nDeleting the app removes all locally stored data.\n\nContact\nFor privacy questions, contact chengdai.dev@gmail.com."
+  },
+  {
+    "slug": "svt-subtitles",
+    "name": "SVT Play subtitle extension",
+    "status": "live",
+    "platform": "Chrome extension",
+    "shortDescription": "Chrome extension that translates subtitles on SVT Play using Chrome's built-in AI.",
+    "techStacks": [
+      "Browser Extension"
+    ],
+    "url": "https://chromewebstore.google.com/detail/subtitle-translate-svt-pl/nbdjcajgdikaielcldjkobcajaehllee?hl=en-US",
+    "details": [
+      "A Chrome extension that utilizes Chrome's built-in LLM api to translate subtitles in SVT Play",
+      "Built with React, published to Chrome Web Store."
+    ]
+  },
+  {
+    "slug": "pp-studio",
+    "name": "pp studio",
+    "status": "live",
+    "platform": "Web",
+    "shortDescription": "Website for a culture collective I run with friends in Stockholm.",
+    "techStacks": [
+      "Next.js",
+      "Tailwind css",
+      "PostgreSQL"
+    ],
+    "url": "https://ppstudio.run",
+    "details": [
+      "A side project of my own and several friends. It's a culture collective based in Stockholm. I'm responsible for the website and the backend.",
+      "Users can receive newsletters, register for events, and book tickets from the collective. Built with Next.js, integrated with Clerk for authentication, supabase for data storage, and deployed on Vercel."
+    ]
+  },
+  {
+    "slug": "search-switch",
+    "name": "Search Switch for Safari",
+    "status": "building",
+    "platform": "Safari extension",
+    "shortDescription": "Keep Safari's default search engine and send searches to Brave, Startpage, Qwant, or Mojeek instead."
+  },
+  {
+    "slug": "stockholm-food-check",
+    "name": "Stockholm food check",
+    "status": "experiment",
+    "platform": "Web",
+    "shortDescription": "Look up food inspection results for restaurants in Stockholm. 500+ users in the first week.",
+    "techStacks": [
+      "Next.js",
+      "Tailwind css",
+      "Google Analytics"
+    ],
+    "url": "https://stockholm-food-check.vercel.app/",
+    "details": [
+      "A web app that enables Stockholm residents to search food inspection results, using Zustand for react state management and Google Analytics, reaching more than 500 active users within the first week.",
+      "Built with Next.js, styled using Tailwind CSS, and deployed on Vercel."
+    ]
+  },
+  {
+    "slug": "resale-torg",
+    "name": "Resale Torg",
+    "status": "experiment",
+    "platform": "Web",
+    "shortDescription": "Second-hand marketplace for Stockholm students.",
+    "techStacks": [
+      "Next.js",
+      "PostgreSQL"
+    ],
+    "url": "https://resale-torg.vercel.app/",
+    "details": [
+      "A second-hand online market place built mainly for students in Stockholm. It allows users to easily sign up using Google account and verify their identity, resulting a seamless buying and selling experience.",
+      "Built with Next.js and supabase(PostgreSQL) for data storage, authentication services provided by Clerk."
+    ]
+  },
+  {
+    "slug": "keymotion",
+    "name": "keyMotion",
+    "status": "experiment",
+    "platform": "Chrome extension",
+    "shortDescription": "Browser extension for controlling video playback with keyboard shortcuts.",
+    "techStacks": [
+      "Browser Extension"
+    ],
+    "url": "https://chromewebstore.google.com/detail/keymotion-video-control/plmgjmffjonpnfffldomomneeckplidj",
+    "details": [
+      "A Browser extension that allows users to control video playback speed using keyboard shortcuts.",
+      "Built with vanilla JavaScript, published to Chrome Web Store."
+    ]
   }
 ]

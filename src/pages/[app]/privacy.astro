@@ -1,9 +1,9 @@
 ---
-import apps from "../../apps.json";
+import { findProductPage } from "../../products";
 import BaseHead from "../../components/BaseHead.astro";
 
 const { app } = Astro.params;
-const appData = apps.find((a) => a.slug === app);
+const appData = findProductPage(app);
 
 if (!appData) {
   return Astro.redirect("/404");
@@ -12,8 +12,7 @@ if (!appData) {
 
 <html lang="en">
   <head>
-    <BaseHead />
-    <title>{appData.name} - Privacy Policy</title>
+    <BaseHead title={`${appData.name} – Privacy Policy`} />
   </head>
   <body class="bg-[#ebe6de] font-sans min-h-screen text-black/80">
     <main class="max-w-3xl mx-auto px-8 md:px-12 py-16">
