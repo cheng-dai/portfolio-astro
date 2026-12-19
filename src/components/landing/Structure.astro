@@ -58,7 +58,6 @@ const liveProducts = products.filter((p) => p.status === "live");
   .portfolio {
     --text-primary: #3d3731;
     --text-secondary: #6f675e;
-    --line: #ebe4da;
     --accent: #95654b;
     width: min(100% - 48px, 600px);
     margin-inline: auto;
@@ -110,20 +109,18 @@ const liveProducts = products.filter((p) => p.status === "live");
     margin-top: 80px;
   }
   h2 {
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
     color: var(--text-secondary);
     font-size: 13px;
     font-weight: 500;
   }
 
   .product-list {
+    display: grid;
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-  .product-list li {
-    border-bottom: 1px solid var(--line);
   }
   .product {
     display: grid;
@@ -131,7 +128,7 @@ const liveProducts = products.filter((p) => p.status === "live");
     align-items: baseline;
     column-gap: 16px;
     row-gap: 2px;
-    padding-block: 16px;
+    padding-block: 12px;
   }
   .product-name {
     font-weight: 500;
