@@ -13,7 +13,10 @@ const liveProducts = products.filter((p) => p.status === "live");
   </header>
 
   <main id="main-content">
-    <p class="lead">I turn shower thoughts into products.</p>
+    <p class="lead">
+      I turn shower thoughts into products. Off screen, I run, read, and talk
+      to my cat.
+    </p>
 
     <section aria-labelledby="products-heading">
       <h2 id="products-heading">Products</h2>
@@ -37,8 +40,6 @@ const liveProducts = products.filter((p) => p.status === "live");
         }
       </ul>
     </section>
-
-    <p class="aside">Off screen, I run, read, and talk to my cat.</p>
   </main>
 
   <footer id="contact">
@@ -94,7 +95,6 @@ const liveProducts = products.filter((p) => p.status === "live");
   .lead,
   h2,
   .product-description,
-  .aside,
   .copyright {
     color: var(--text-secondary);
   }
