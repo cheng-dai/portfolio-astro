@@ -2,11 +2,7 @@
 import { products, productHref, hasPage } from "@/products";
 import booksData from "@/books.json";
 
-const sections = [
-  { id: "products", title: "Products", items: products.filter((p) => p.status === "live") },
-  { id: "building", title: "Building", items: products.filter((p) => p.status === "building") },
-  { id: "experiments", title: "Earlier experiments", items: products.filter((p) => p.status === "experiment") },
-].filter((section) => section.items.length > 0);
+const liveProducts = products.filter((p) => p.status === "live");
 
 const currentlyReading = booksData.filter((book) => book.status === "reading");
 ---
@@ -27,43 +23,31 @@ const currentlyReading = booksData.filter((book) => book.status === "reading");
       </p>
     </section>
 
-    {
-      sections.map((section) => (
-        <section id={section.id} aria-labelledby={`${section.id}-heading`}>
-          <h2 id={`${section.id}-heading`}>{section.title}</h2>
-          <ul class="project-list">
-            {section.items.map((product) => {
-              const href = productHref(product);
-              const external = !hasPage(product);
-              const body = (
-                <>
+    <section id="products" aria-labelledby="products-heading">
+      <h2 id="products-heading">Products</h2>
+      <ul class="project-list">
+        {
+          liveProducts.map((product) => {
+            const external = !hasPage(product);
+            return (
+              <li>
+                <a
+                  href={productHref(product)}
+                  class="project-link"
+                  {...(external && { target: "_blank", rel: "noopener noreferrer" })}
+                >
                   <span class="project-title">
                     {product.name}
                     <span class="project-platform">{product.platform}</span>
                   </span>
                   <span class="project-description">{product.shortDescription}</span>
-                </>
-              );
-              return (
-                <li>
-                  {href ? (
-                    <a
-                      href={href}
-                      class="project-link"
-                      {...(external && { target: "_blank", rel: "noopener noreferrer" })}
-                    >
-                      {body}
-                    </a>
-                  ) : (
-                    <div class="project-link">{body}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))
-    }
+                </a>
+              </li>
+            );
+          })
+        }
+      </ul>
+    </section>
 
     <section aria-labelledby="now-heading">
       <h2 id="now-heading">Outside of work</h2>
@@ -179,9 +163,6 @@ const currentlyReading = booksData.filter((book) => book.status === "reading");
   .project-link:hover,
   .project-link:focus-visible {
     background: #f2ede6;
-  }
-  div.project-link:hover {
-    background: none;
   }
   .project-title {
     display: flex;
