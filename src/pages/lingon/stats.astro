@@ -54,7 +54,6 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
           <button id="refresh" type="button" class="rounded-full border border-black/15 px-4 py-1.5 text-sm hover:bg-white/50 disabled:opacity-50">
             Refresh
           </button>
-          <button id="lock" type="button" class="rounded-full border border-black/15 px-4 py-1.5 text-sm hover:bg-white/50">Lock</button>
         </div>
       </header>
 
@@ -94,11 +93,11 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 
         <section class="mb-12" aria-labelledby="active-heading">
           <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="active-heading" class="text-lg font-medium text-black/85">Active installations</h2>
+            <h2 id="active-heading" class="text-lg font-medium text-black/85">Users who watched</h2>
             <div class="flex flex-wrap gap-2 text-sm">
-              <div id="metric-group" role="group" aria-label="Count" class="flex rounded-full border border-black/15 p-0.5">
-                <button type="button" data-metric="daily" class="seg">Daily active</button>
-                <button type="button" data-metric="weekly" class="seg">Weekly active</button>
+              <div role="group" aria-label="Count" class="flex rounded-full border border-black/15 p-0.5">
+                <button type="button" data-metric="daily" class="seg">Per day</button>
+                <button type="button" data-metric="weekly" class="seg">Per week</button>
               </div>
               <div role="group" aria-label="Split by" class="flex rounded-full border border-black/15 p-0.5">
                 <button type="button" data-split="site" class="seg">By site</button>
@@ -121,13 +120,10 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
           </details>
         </section>
 
-        <section aria-labelledby="funnel-heading">
-          <h2 id="funnel-heading" class="mb-1 text-lg font-medium text-black/85">From install to purchase</h2>
-          <p id="funnel-note" class="mb-4 max-w-2xl text-sm text-black/55">
-            All time, for installations on Lingon 2.1 or later. Each step counts every installation that ever reached it, so a
-            step can be skipped: someone who buys during the trial counts under Bought Lingon but not Trial ended.
-          </p>
-          <div id="funnel" class="rounded-2xl border border-black/10 bg-white px-5 py-4"></div>
+        <section aria-labelledby="buying-heading">
+          <h2 id="buying-heading" class="mb-1 text-lg font-medium text-black/85">Who buys</h2>
+          <p id="buying-note" class="mb-4 max-w-2xl text-sm text-black/55"></p>
+          <div id="buying" class="grid gap-3 md:grid-cols-2"></div>
         </section>
       </div>
     </main>
@@ -136,43 +132,46 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
       const ENDPOINT = "https://tuhpfbwxxwwvzctmvxuc.supabase.co/functions/v1/usage-stats";
       const STORAGE_KEY = "lingonStatsPassword";
       const VIEW_KEY = "lingonStatsView";
-      // A day is sent the next time Lingon runs, so the last two days are still filling in.
+      // A day is sent the next time Lingon runs after it, so today is empty and yesterday still filling in.
       const UNSETTLED_DAYS = 2;
       const STALE_AFTER_MS = 15 * 60 * 1000;
 
-      type Day = {
+      // Counts of users for one day, or for the 7 days ending on it.
+      type Totals = {
         day: string;
-        installations: number;
+        users: number;
+        // Saw subtitles; the three plans add up to it.
+        watched: number;
+        paid: number;
+        trial: number;
+        free: number;
         svt: number;
         urplay: number;
         youtube: number;
-        noSite: number;
-        paid: number;
-        trial: number;
-        ended: number;
-        notStarted: number;
-        lockedVideo: number;
+        // Didn't: opened a video after the trial, or only the popup.
+        noSubtitles: number;
+        popupOnly: number;
         clickedBuy: number;
-        // Missing until the usage-stats function that sends it is deployed.
-        purchases?: number;
+        purchases: number;
       };
-      type Week = Pick<Day, "day" | "installations" | "svt" | "urplay" | "youtube" | "paid" | "trial" | "ended" | "notStarted">;
+      type Steps = { users: number; openedVideo: number; clickedBuy: number; bought: number };
       type Summary = {
         today: string;
-        daily: Day[];
-        // Missing until the usage-stats function that sends it is deployed.
-        weekly?: Week[];
-        last7: { installations: number; paid: number; trial: number; ended: number; notStarted: number };
-        funnel: { installations: number; tried: number; trialEnded: number; cameBackLocked: number; clickedBuy: number; paid: number; paidAfterTrial?: number };
+        daily: Totals[];
+        weekly: Totals[];
+        totalPurchases: number;
+        trials: Steps & { finished: number; finishedBought: number; firstResult: string | null };
+        endedBefore: Steps;
+        // Version 2.2 can't tell the free version from subtitles switched off.
+        freeIsEstimate: boolean;
       };
       type Metric = "daily" | "weekly";
       type Split = "site" | "plan";
-      type Row = Record<string, number | string> & { day: string };
-      type Series = { key: string; label: string; color: string; text: string };
+            type Series = { key: Exclude<keyof Totals, "day">; label: string; color: string; text: string };
 
       // "All" is neutral ink. Sites and plans each take categorical slots in a
       // fixed order that stays apart for colour-blind readers.
-      const ALL: Series = { key: "installations", label: "All", color: "#191919", text: "#ffffff" };
+      const ALL: Series = { key: "watched", label: "All", color: "#191919", text: "#ffffff" };
       const SITES: Series[] = [
         { key: "svt", label: "SVT Play", color: "#257de0", text: "#ffffff" },
         { key: "urplay", label: "UR Play", color: "#f47230", text: "#ffffff" },
@@ -181,8 +180,12 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
       const PLANS: Series[] = [
         { key: "paid", label: "Bought", color: "#008a17", text: "#ffffff" },
         { key: "trial", label: "In trial", color: "#6a4ce2", text: "#ffffff" },
-        { key: "ended", label: "Trial ended", color: "#ee7fac", text: "#ffffff" },
-        { key: "notStarted", label: "No trial yet", color: "#f2a600", text: "#0b0b0b" },
+        { key: "free", label: "Free version", color: "#ee7fac", text: "#191919" },
+      ];
+      // Active without subtitles: neutral, so the plans above stand out.
+      const NOT_WATCHING: Series[] = [
+        { key: "noSubtitles", label: "Trial over, no subtitles", color: "#b9b5ae", text: "#191919" },
+        { key: "popupOnly", label: "Only opened the popup", color: "#dcd9d3", text: "#191919" },
       ];
       const INK = { primary: "#191919", secondary: "#666666", grid: "#ededed", axis: "#bdbdbd", up: "#006c10", down: "#b42318" };
 
@@ -276,27 +279,27 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         const end = settledIndex(data);
         const weekEnd = data.daily[end].day;
         const previousPeriod = formatWeek(shiftDay(weekEnd, -7));
-        const average = (from: number) => sum(data.daily.slice(from - 6, from + 1).map((d) => d.installations)) / 7;
+        const firstReport = data.daily.findIndex((d) => d.users > 0);
+        // Days before the first report aren't zeros, so leave them out.
+        const average = (to: number) => {
+          const days = data.daily.slice(Math.max(to - 6, firstReport, 0), to + 1);
+          return days.length ? sum(days.map((d) => d.watched)) / days.length : 0;
+        };
         const round = (value: number) => (value < 10 ? Math.round(value * 10) / 10 : Math.round(value));
-        const weekly = data.weekly;
-        const purchases = (from: number) => sum(data.daily.slice(from - 6, from + 1).map((d) => d.purchases ?? 0));
         // Compare with the week before only once reports cover all of it.
-        const firstReport = data.daily.findIndex((d) => d.installations > 0);
         const comparable = firstReport >= 0 && firstReport <= end - 13;
         const thisWeek = formatWeek(weekEnd);
         const versus = (now: number, before: number) => (comparable ? change(now, before, previousPeriod) : thisWeek);
+        const { trials } = data;
 
         tiles.append(
-          weekly
-            ? tile("Weekly active", number(weekly[end].installations), versus(weekly[end].installations, weekly[end - 7].installations))
-            : tile("Weekly active", number(data.last7.installations), "Last 7 days, each installation once"),
-          tile("Average daily active", number(round(average(end))), versus(round(average(end)), round(average(end - 7)))),
-          data.daily[0]?.purchases === undefined
-            ? tile("Owners active", number(data.last7.paid), "Last 7 days")
-            : tile("Purchases", number(purchases(end)), versus(purchases(end), purchases(end - 7))),
-          data.funnel.paidAfterTrial === undefined
-            ? tile("Trial to purchase", "–", "Needs the updated usage-stats function")
-            : tile("Trial to purchase", share(data.funnel.paidAfterTrial, data.funnel.tried), `${number(data.funnel.paidAfterTrial)} of ${number(data.funnel.tried)} who started one, all time`),
+          tile("Watched this week", number(data.weekly[end].watched), versus(data.weekly[end].watched, data.weekly[end - 7].watched)),
+          tile("Watched per day", number(round(average(end))), versus(round(average(end)), round(average(end - 7)))),
+          // Licences sold go back further than usage reports, so these always compare.
+          tile("Purchases", number(data.weekly[end].purchases), change(data.weekly[end].purchases, data.weekly[end - 7].purchases, previousPeriod)),
+          trials.finished
+            ? tile("Trial to purchase", share(trials.finishedBought, trials.finished), `${number(trials.finishedBought)} of ${number(trials.finished)} finished trials`)
+            : tile("Trial to purchase", "Too early", trials.firstResult ? `First result ${formatDay(trials.firstResult)}` : "No trials yet"),
         );
         // Dividers between cells: two rows of two on phones, one row of four above that.
         [...tiles.children].forEach((cell, index) => {
@@ -306,48 +309,49 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         });
 
         const notes = [
-          `These numbers cover the 7 days to ${formatDay(weekEnd)}, the last full day. Today and yesterday are still filling in.`,
+          "A user is one browser with Lingon. Watched means Lingon showed subtitles.",
+          `The numbers cover the 7 days to ${formatDay(weekEnd)}, the last full day.`,
+          `Purchases are licences sold, without refunds: ${number(data.totalPurchases)} in all.`,
         ];
         if (firstReport >= 0 && !comparable) {
-          const from = shiftDay(data.daily[firstReport].day, 13 + UNSETTLED_DAYS);
-          notes.push(`Reports began ${formatDay(data.daily[firstReport].day)}, so the change from the week before appears on ${formatDay(from)}.`);
+          const began = data.daily[firstReport].day;
+          notes.push(`Usage reports began ${formatDay(began)}, so the change from the week before appears on ${formatDay(shiftDay(began, 13 + UNSETTLED_DAYS))}.`);
         }
-        if (data.daily[0]?.purchases !== undefined) notes.push("Purchases count only installations that reported at least once before buying, so people who bought before Lingon 2.1 aren’t counted again when they update.");
+        if (data.freeIsEstimate) notes.push("Free version is an estimate: Lingon 2.2 also counts people with subtitles switched off.");
         $("week-note").textContent = notes.join(" ");
       }
 
       function renderPlanBar(data: Summary) {
         const end = settledIndex(data);
-        const week = data.weekly ? data.weekly[end] : { ...data.last7 };
-        const total = week.installations;
-        $("plan-heading").textContent = data.weekly
-          ? `Active ${formatWeek(data.daily[end].day)}, by plan`
-          : "Active in the last 7 days, by plan";
+        const week = data.weekly[end];
+        const total = week.users;
+        const groups = [...PLANS, ...NOT_WATCHING];
+        $("plan-heading").textContent = `All ${number(total)} active users, ${formatWeek(week.day)}`;
         const container = $("plan-bar");
         container.replaceChildren();
         if (!total) {
-          container.append(el("p", "text-sm text-black/55", "No installations were active."));
+          container.append(el("p", "text-sm text-black/55", "No users were active."));
           return;
         }
         const width = container.clientWidth || 600;
         const bar = el("div", "flex h-7 gap-0.5");
         bar.setAttribute("role", "img");
-        bar.setAttribute("aria-label", PLANS.map((plan) => `${plan.label} ${week[plan.key as keyof typeof week]}`).join(", "));
+        bar.setAttribute("aria-label", groups.map((group) => `${group.label} ${week[group.key]}`).join(", "));
         const legend = el("div", "mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-black/70");
-        for (const plan of PLANS) {
-          const value = week[plan.key as keyof typeof week] as number;
+        for (const group of groups) {
+          const value = week[group.key];
           const item = el("span", "inline-flex items-center gap-1.5");
           const swatch = el("span", "inline-block h-2 w-2 rounded-sm");
-          swatch.style.background = plan.color;
-          item.append(swatch, document.createTextNode(plan.label), el("span", "tabular-nums text-black/85", number(value)));
+          swatch.style.background = group.color;
+          item.append(swatch, document.createTextNode(group.label), el("span", "tabular-nums text-black/85", number(value)));
           legend.append(item);
           if (!value) continue;
           const label = share(value, total);
           const block = el("div", "flex items-center overflow-hidden rounded px-2 text-xs font-medium");
           block.style.flex = `${value} 1 0`;
-          block.style.background = plan.color;
-          block.style.color = plan.text;
-          block.title = `${plan.label}: ${number(value)} (${label})`;
+          block.style.background = group.color;
+          block.style.color = group.text;
+          block.title = `${group.label}: ${number(value)} (${label})`;
           if ((value / total) * width > label.length * 7 + 16) block.textContent = label;
           bar.append(block);
         }
@@ -358,14 +362,15 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         return [ALL, ...(split === "site" ? SITES : PLANS)];
       }
 
-      // Days before the first report are empty, so start there (showing at least two weeks).
-      const MIN_DAYS = 14;
-      function rowsFor(data: Summary): Row[] {
-        const rows = view.metric === "weekly" && data.weekly ? data.weekly : data.daily;
-        const firstReport = data.daily.findIndex((d) => d.installations > 0);
-        const start = Math.max(rows.length - view.range, Math.min(firstReport < 0 ? 0 : firstReport, rows.length - MIN_DAYS), 0);
-        return rows.slice(start) as unknown as Row[];
+      // From the first report (earlier days have none, which isn't zero) to
+      // yesterday: a day is only sent once it's over, so today is always empty.
+      function rowsFor(data: Summary) {
+        const rows = (view.metric === "weekly" ? data.weekly : data.daily).slice(0, -1);
+        const firstReport = data.daily.findIndex((d) => d.users > 0);
+        return rows.slice(Math.max(rows.length - view.range, Math.min(firstReport, rows.length - 2), 0));
       }
+      // Yesterday is the one shown day still filling in.
+      const UNSETTLED_ROWS = UNSETTLED_DAYS - 1;
 
       function renderLegend() {
         const legend = $("legend");
@@ -383,22 +388,22 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         legend.append(pending);
       }
 
-      function renderChart(rows: Row[]) {
+      function renderChart(rows: Totals[]) {
         chart.replaceChildren();
         const series = seriesFor(view.split);
-        const value = (row: Row, key: string) => Number(row[key]);
+        const value = (row: Totals, key: Series["key"]) => row[key];
         const width = Math.max(320, chart.clientWidth);
         const height = 280;
         const margin = { top: 12, right: 86, bottom: 26, left: 34 };
         const plotWidth = width - margin.left - margin.right;
         const plotHeight = height - margin.top - margin.bottom;
         // At most five gridlines above zero, ending just above the highest value.
-        const peak = Math.max(1, ...rows.map((row) => value(row, "installations")));
+        const peak = Math.max(1, ...rows.map((row) => value(row, "watched")));
         const step = niceStep(peak / 5);
         const ticks = Math.ceil(peak / step);
         const max = step * ticks;
         const last = rows.length - 1;
-        const settled = Math.max(0, last - UNSETTLED_DAYS);
+        const settled = Math.max(0, last - UNSETTLED_ROWS);
         const x = (index: number) => margin.left + (rows.length === 1 ? plotWidth / 2 : (index * plotWidth) / last);
         const y = (amount: number) => margin.top + plotHeight - (amount / max) * plotHeight;
         const weekly = view.metric === "weekly";
@@ -409,7 +414,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
           viewBox: `0 0 ${width} ${height}`,
           role: "img",
           tabindex: 0,
-          "aria-label": `${weekly ? "Installations active in the past 7 days" : "Daily active installations"} ${view.split === "site" ? "by site" : "by plan"}. Use the arrow keys to read each day; the table below has every number.`,
+          "aria-label": `Users who watched ${weekly ? "in the past 7 days" : "each day"}, ${view.split === "site" ? "by site" : "by plan"}. Use the arrow keys to read each day; the table below has every number.`,
         });
         root.style.display = "block";
         root.style.overflow = "visible";
@@ -431,7 +436,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
           root.append(label);
         }
 
-        const path = (key: string, from: number, to: number) =>
+        const path = (key: Series["key"], from: number, to: number) =>
           rows
             .slice(from, to + 1)
             .map((row, offset) => `${offset ? "L" : "M"}${x(from + offset).toFixed(1)},${y(value(row, key)).toFixed(1)}`)
@@ -522,26 +527,24 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         });
 
         chart.append(root, tooltip);
+        const began = summary?.daily.find((day) => day.users > 0)?.day;
+        const partial = began && began > shiftDay(rows[0].day, -6) ? ` Reports began ${formatDay(began)}, so points before ${formatDay(shiftDay(began, 6))} cover fewer than 7 days.` : "";
         $("chart-note").textContent = weekly
-          ? "Each point counts the installations active in the 7 days up to that day, each one once, under its latest plan. A site counts subtitles loaded there or, after the trial ended, a video opened there."
-          : "An installation counts for a site if Lingon loaded subtitles there that day, or, after the trial ended, if a video was opened there.";
+          ? "Each point counts the users who watched in the 7 days up to that day, each one once, on the plan they last watched on. Someone who watched on two sites counts for both." + partial
+          : "Users Lingon showed subtitles to that day. Someone who watched on two sites counts for both.";
       }
 
-      function renderTable(rows: Row[]) {
+      function renderTable(rows: Totals[]) {
         const weekly = view.metric === "weekly";
         const table = el("table", "w-full text-left text-xs tabular-nums");
-        const columns: [string, string][] = [
+        const columns: [string, keyof Totals][] = [
           [weekly ? "7 days to" : "Day", "day"],
-          ["All active", "installations"],
-          ...[...SITES, ...PLANS].map((series): [string, string] => [series.label, series.key]),
-          ...(weekly
-            ? []
-            : ([
-                ["No site", "noSite"],
-                ["Video after trial ended", "lockedVideo"],
-                ["Clicked Buy", "clickedBuy"],
-                ...(summary?.daily[0]?.purchases === undefined ? [] : ([["Purchases", "purchases"]] as [string, string][])),
-              ] as [string, string][])),
+          ["Watched", "watched"],
+          ...[...SITES, ...PLANS].map((series): [string, keyof Totals] => [series.label, series.key]),
+          ["No subtitles", "noSubtitles"],
+          ["Popup only", "popupOnly"],
+          ["Clicked Buy", "clickedBuy"],
+          ["Purchases", "purchases"],
         ];
         const head = el("tr", "border-b border-black/10 text-black/55");
         for (const [label] of columns) head.append(el("th", "sticky top-0 bg-[#ebe6de] px-2 py-1.5 font-medium whitespace-nowrap", label));
@@ -550,12 +553,12 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         table.append(thead);
         const body = el("tbody");
         rows
-          .map((row, index) => ({ row, pending: index > rows.length - 1 - UNSETTLED_DAYS }))
+          .map((row, index) => ({ row, pending: index > rows.length - 1 - UNSETTLED_ROWS }))
           .reverse()
           .forEach(({ row, pending }) => {
             const line = el("tr", "border-b border-black/5");
             for (const [, key] of columns) {
-              const text = key === "day" ? `${formatDay(row.day, true)}${pending ? ", filling in" : ""}` : number(Number(row[key]));
+              const text = key === "day" ? `${formatDay(row.day)}${pending ? ", filling in" : ""}` : number(Number(row[key]));
               line.append(el("td", `px-2 py-1 whitespace-nowrap ${pending ? "text-black/50" : ""}`, text));
             }
             body.append(line);
@@ -564,68 +567,48 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         $("table").replaceChildren(table);
       }
 
-      function renderFunnel(data: Summary) {
-        const funnel = $("funnel");
-        funnel.replaceChildren();
-        const total = data.funnel.installations;
-        const note = $("funnel-note");
-        note.dataset.base ??= note.textContent!.trim().replace(/\s+/g, " ");
-        note.textContent =
-          data.funnel.paidAfterTrial === undefined
-            ? note.dataset.base
-            : `${note.dataset.base} Bought Lingon counts only people who started a trial first, which leaves out anyone who bought before Lingon 2.1.`;
-        const steps: [string, number][] = [
-          ["Installations reporting", total],
-          ["Started the trial", data.funnel.tried],
-          ["Trial ended", data.funnel.trialEnded],
-          ["Opened a video after it ended", data.funnel.cameBackLocked],
-          ["Clicked Buy", data.funnel.clickedBuy],
-          ["Bought Lingon", data.funnel.paidAfterTrial ?? data.funnel.paid],
+      function renderBuying(data: Summary) {
+        const { trials, endedBefore } = data;
+        $("buying-note").textContent =
+          "All time, for users on Lingon 2.1 or later. Bought means they clicked Buy in this browser and then had a licence, so older buyers are left out.";
+        const running = trials.users - trials.finished;
+        const groups: { title: string; note: string; steps: [string, number][] }[] = [
+          {
+            title: "New trials",
+            note: trials.users && running ? `${number(running)} of ${number(trials.users)} may still be in their 7 days, so more can buy.` : "Trials that started since reports began.",
+            steps: [["Started a trial", trials.users], ["Clicked Buy", trials.clickedBuy], ["Bought", trials.bought]],
+          },
+          {
+            title: "Trial already over",
+            note: "Their trial ended before their first report.",
+            steps: [["Users", endedBefore.users], ["Opened a video since", endedBefore.openedVideo], ["Clicked Buy", endedBefore.clickedBuy], ["Bought", endedBefore.bought]],
+          },
         ];
-        // The step that keeps the smallest share of the one before it.
-        let biggestDrop = -1;
-        for (let index = 1; index < steps.length; index += 1) {
-          const kept = steps[index - 1][1] ? steps[index][1] / steps[index - 1][1] : 1;
-          const best = biggestDrop < 0 ? Infinity : steps[biggestDrop][1] / steps[biggestDrop - 1][1];
-          if (steps[index - 1][1] && kept < best) biggestDrop = index;
-        }
-
-        // Padding, not gap, between columns, so each row's divider runs unbroken.
-        const grid = el("div", "grid grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]");
-        const header = ["Step", "Installations", "Of all", "Of step above"];
-        header.forEach((label, index) =>
-          grid.append(el("div", `pb-2 text-xs whitespace-nowrap text-black/50 ${index ? "pl-4 text-right sm:pl-8" : ""} ${index === 2 ? "hidden sm:block" : ""}`, label)),
+        $("buying").replaceChildren(
+          ...groups.map(({ title, note, steps }) => {
+            const card = el("div", "rounded-2xl border border-black/10 bg-white px-5 py-4");
+            card.append(el("h3", "text-sm font-medium text-black/85", title), el("p", "mt-0.5 text-xs text-black/55", note));
+            const total = steps[0][1];
+            const list = el("dl", "mt-4 space-y-3");
+            steps.forEach(([label, value], index) => {
+              const step = el("div");
+              const line = el("div", "mb-1.5 flex items-baseline justify-between gap-3 text-sm");
+              const amount = el("dd", "tabular-nums text-black/85", number(value));
+              if (index && total) amount.append(el("span", "ml-2 inline-block w-9 text-right text-black/55", share(value, total)));
+              else amount.append(el("span", "ml-2 inline-block w-9"));
+              line.append(el("dt", "text-black/75", label), amount);
+              const track = el("div", "h-2 rounded bg-[#f2f2f2]");
+              const bar = el("div", "h-2 rounded");
+              bar.style.background = SITES[0].color;
+              bar.style.width = total ? `${(value / total) * 100}%` : "0";
+              track.append(bar);
+              step.append(line, track);
+              list.append(step);
+            });
+            card.append(list);
+            return card;
+          }),
         );
-        steps.forEach(([label, value], index) => {
-          const cell = "border-t border-black/5 py-2.5";
-          const numeric = `${cell} flex items-end justify-end pl-4 text-sm tabular-nums sm:pl-8`;
-          const name = el("div", cell);
-          const title = el("div", "mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-black/75", label);
-          if (index === biggestDrop) {
-            const tag = el("span", "rounded-full bg-[#fdecea] px-2 py-0.5 text-xs font-medium whitespace-nowrap", "Biggest drop");
-            tag.style.color = INK.down;
-            title.append(tag);
-          }
-          name.append(title);
-          const track = el("div", "h-2 rounded bg-[#f2f2f2]");
-          const bar = el("div", "h-2 rounded");
-          bar.style.background = "#257de0";
-          bar.style.width = total ? `${(value / total) * 100}%` : "0";
-          track.append(bar);
-          name.append(track);
-          const kept = el("div", `${numeric} text-black/60`, index ? share(value, steps[index - 1][1]) : "–");
-          if (index === biggestDrop) {
-            kept.classList.replace("text-black/60", "font-medium");
-            kept.style.color = INK.down;
-          }
-          grid.append(
-            name,
-            el("div", `${numeric} text-black/85`, number(value)),
-            el("div", `${numeric} hidden text-black/60 sm:flex`, share(value, total)),
-            kept,
-          );
-        });
-        funnel.append(grid);
       }
 
       function syncControls() {
@@ -641,8 +624,6 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 
       function renderView() {
         if (!summary) return;
-        if (!summary.weekly) view.metric = "daily";
-        $("metric-group").hidden = !summary.weekly;
         syncControls();
         renderLegend();
         const rows = rowsFor(summary);
@@ -665,8 +646,8 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         renderFreshness();
         renderTiles(data);
         renderPlanBar(data);
-        renderFunnel(data);
-        status.textContent = data.funnel.installations
+        renderBuying(data);
+        status.textContent = data.daily.some((day) => day.users)
           ? ""
           : "No reports yet. They start arriving the day after people update to Lingon 2.1.";
         renderView();
@@ -674,23 +655,27 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
 
       function demoSummary(): Summary {
         const today = new Date().toISOString().slice(0, 10);
-        const daily = Array.from({ length: 96 }, (_, index) => {
-          const growth = index < 76 ? 0 : (index - 76) * 1.6;
-          const svt = Math.max(0, Math.round(growth * 0.7 + Math.sin(index) * 2));
-          const youtube = Math.max(0, Math.round(growth * 0.5 + Math.cos(index) * 2));
-          const urplay = Math.round(growth * 0.15);
-          const all = Math.max(svt, youtube) + Math.round(growth * 0.2);
-          const paid = Math.round(all * 0.1);
-          const trial = Math.round(all * 0.5);
-          const ended = Math.round(all * 0.35);
-          return { day: shiftDay(today, index - 95), installations: all, svt, urplay, youtube, noSite: 1, paid, trial, ended, notStarted: all - paid - trial - ended, lockedVideo: Math.round(all * 0.2), clickedBuy: Math.round(all * 0.04), purchases: index > 76 && index % 3 === 0 ? 1 : 0 };
-        });
-        const weekly = daily.slice(6).map((day, index) => {
-          const week = daily.slice(index, index + 7);
-          const most = (key: keyof Day) => Math.round(Math.max(...week.map((d) => Number(d[key]))) * 1.4);
-          return { day: day.day, installations: most("installations"), svt: most("svt"), urplay: most("urplay"), youtube: most("youtube"), paid: most("paid"), trial: most("trial"), ended: most("ended"), notStarted: most("notStarted") };
-        });
-        return { today, daily: daily.slice(6), weekly, last7: { installations: 41, paid: 4, trial: 21, ended: 14, notStarted: 2 }, funnel: { installations: 57, tried: 52, trialEnded: 30, cameBackLocked: 16, clickedBuy: 7, paid: 5, paidAfterTrial: 4 } };
+        const totals = (index: number, scale: number): Totals => {
+          const growth = index < 70 ? 0 : (index - 70) * scale;
+          const paid = Math.round(growth * 0.2);
+          const trial = Math.round(growth * 0.4 + (growth && Math.sin(index)));
+          const free = Math.round(growth * 0.3);
+          const watched = paid + trial + free;
+          const noSubtitles = Math.round(growth * 0.15);
+          const popupOnly = Math.round(growth * 0.1);
+          return {
+            day: shiftDay(today, index - 89), users: watched + noSubtitles + popupOnly, watched, paid, trial, free,
+            svt: Math.round(watched * 0.6), urplay: Math.round(watched * 0.1), youtube: Math.round(watched * 0.5),
+            noSubtitles, popupOnly, clickedBuy: Math.round(growth * 0.05), purchases: scale > 1 ? 2 + (index % 2) : index % 3 === 0 ? 1 : 0,
+          };
+        };
+        const days = Array.from({ length: 90 }, (_, index) => index);
+        return {
+          today, daily: days.map((index) => totals(index, 1)), weekly: days.map((index) => totals(index, 2)), totalPurchases: 34,
+          trials: { users: 40, openedVideo: 9, clickedBuy: 7, bought: 5, finished: 28, finishedBought: 4, firstResult: shiftDay(today, -10) },
+          endedBefore: { users: 16, openedVideo: 14, clickedBuy: 3, bought: 1 },
+          freeIsEstimate: true,
+        };
       }
 
       async function load(password: string) {
@@ -709,14 +694,14 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         status.textContent = "";
         delete document.documentElement.dataset.saved;
         const data = response?.ok ? ((await response.json().catch(() => null)) as Summary | null) : null;
-        if (data && Array.isArray(data.daily) && data.daily.length > 14) {
+        if (data?.trials && data.daily.length > 14) {
           localStorage.setItem(STORAGE_KEY, password);
           render(data);
           return;
         }
         if (response?.status === 401) {
           localStorage.removeItem(STORAGE_KEY);
-          lock();
+          askForPassword();
           unlockError.textContent = "That password didn’t work.";
           return;
         }
@@ -731,7 +716,7 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
         }
       }
 
-      function lock() {
+      function askForPassword() {
         summary = null;
         stats.hidden = true;
         actions.hidden = true;
@@ -744,11 +729,6 @@ Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow");
       form.addEventListener("submit", (event) => {
         event.preventDefault();
         void load(passwordInput.value);
-      });
-      $("lock").addEventListener("click", () => {
-        localStorage.removeItem(STORAGE_KEY);
-        lock();
-        passwordInput.focus();
       });
       refreshButton.addEventListener("click", () => {
         const saved = localStorage.getItem(STORAGE_KEY);
